@@ -15,8 +15,7 @@ function flushPendingPulls() {
     groups.get(query).push(item);
   }
   for (const [query, items] of groups) {
-    const filter = query;
-    fetchPulls(items, ENDPOINT + '?' + filter);
+    fetchPulls(items, ENDPOINT + '?' + query);
   }
 }
 
@@ -100,6 +99,19 @@ export function createCloudStore({
     } catch {
       return initialValue;
     }
+  }
+
+  function parseRemote(record) {
+    if (
+      !Number.isSafeInteger(record?.revision) ||
+      record.revision < 0 ||
+      (record.key !== undefined && record.key !== key)
+    )
+      throw new Error('invalid revision');
+    if (record.revision === 0 && record.value === null) return initialValue;
+    const value = parse(record.value, null);
+    if (value === null) throw new Error('invalid state');
+    return value;
   }
 
   function reconcile(remote) {
@@ -209,14 +221,15 @@ export function createCloudStore({
       const { data } = await request();
       if (!Array.isArray(data?.records)) throw new Error('invalid response');
       lastPulledAt = Date.now();
-      const record = Array.isArray(data?.records)
-        ? data.records.find((row) => row.key === key)
-        : null;
+      if (data.records.length > 1 || data.records.some((row) => row?.key !== key))
+        throw new Error('unexpected records');
+      const [record] = data.records;
       if (record) {
-        remoteRevision = record.revision || 0;
-        if (merge) reconcile(parse(record.value, initialValue));
+        const remote = parseRemote(record);
+        remoteRevision = record.revision;
+        if (merge) reconcile(remote);
         else if (!dirty) {
-          current = parse(record.value, initialValue);
+          current = remote;
           writeLocal(current);
           onChange?.(current, { source: 'remote' });
         }
@@ -269,19 +282,16 @@ export function createCloudStore({
           value: payload,
           reset: false,
         });
-        if (
-          !Number.isSafeInteger(data?.record?.revision) ||
-          data.record.revision < 0 ||
-          (status !== 409 && data.record.revision !== remoteRevision + 1)
-        )
-          throw new Error('invalid revision');
-        remoteRevision = data.record.revision;
+        const remote = parseRemote(data?.record);
         if (status === 409) {
-          reconcile(parse(data.record.value, initialValue));
+          remoteRevision = data.record.revision;
+          reconcile(remote);
           continue;
         }
-        if (!data.record || data.record.value !== payload)
+        const expected = data.unchanged === true ? remoteRevision : remoteRevision + 1;
+        if (data.record.revision !== expected || serialize(remote) !== payload)
           throw new Error('missing acknowledgement');
+        remoteRevision = data.record.revision;
         if (serialize(current) === payload) dirty = false;
       }
       if (dirty) throw new Error('conflict');
@@ -299,7 +309,7 @@ export function createCloudStore({
   }
 
   function set(nextValue) {
-    current = nextValue;
+    current = merge ? merge(current, nextValue) : nextValue;
     writeLocal(current);
     onChange?.(current, { source: 'local' });
     dirty = true;

@@ -93,6 +93,7 @@ await checkEntry('packages/web-platform/browser-cache/runtime/worker.mjs', [
 ]);
 for (const file of workspace.values()) {
   await checkEntry(file, [
+    'packages/contracts/progress.mjs',
     'packages/browser-core/',
     'packages/design-system/',
     'packages/web-platform/browser-cache/runtime/',

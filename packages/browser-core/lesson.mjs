@@ -2,18 +2,12 @@ import { createCloudStore } from './sync.mjs';
 import { operate, ALL_ASSETS } from '../web-platform/browser-cache/runtime/storage.mjs';
 import { createPreloadProgress } from './preload.mjs';
 
+import { keys, mergeProgress, milestone } from '../contracts/progress.mjs';
 const el = (id) => document.getElementById(id);
-export const mergeProgress = (first, second) => ({
-  completed: Math.max(first.completed, second.completed),
-});
 const initialValue = { completed: 0 };
-function parse(raw) {
-  try {
-    const { completed } = JSON.parse(raw);
-    if (Number.isInteger(completed) && completed >= 0 && completed <= 3)
-      return { completed };
-  } catch {}
-  return initialValue;
+function parse(raw, fallback = initialValue) {
+  const completed = milestone(raw);
+  return completed === null ? fallback : { completed };
 }
 
 async function session() {
@@ -41,7 +35,7 @@ export async function startLesson(site, steps, render) {
     return;
   }
   if (!identity.role) return block();
-  const key = site + ':' + (site === 'course' ? 'progress' : 'practice') + ':v1';
+  const key = keys[site];
   const storageKey = key + ':' + identity.scope;
   const local = identity.role === 'visitor';
   let count = -1;

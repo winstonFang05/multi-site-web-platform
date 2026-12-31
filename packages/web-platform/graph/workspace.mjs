@@ -36,6 +36,7 @@ async function compile(specifier, extension) {
     outputFiles.length !== 1 ||
     inputs.some(
       (path) =>
+        path !== 'packages/contracts/progress.mjs' &&
         !/^packages\/(?:browser-core|design-system|web-platform\/browser-cache)\//.test(
           path,
         ),
