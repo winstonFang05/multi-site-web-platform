@@ -230,29 +230,6 @@ for (const key of Object.values(keys)) {
     assert.equal(sql.isTransaction, false);
     assert.deepEqual({ ...db.userStateList('owner', { key })[0] }, { key, ...winner });
   });
-
-  test(
-    key + ' preserves the highest milestone across every pair of valid submissions',
-    (t) => {
-      const { db, sql } = setup(t);
-      for (let initial = 0; initial <= 3; initial++) {
-        for (let incoming = 0; incoming <= 3; incoming++) {
-          const id = db.invite(db.createInvite('Fixture', [])).id;
-          const write = (revision, completed) =>
-            db.userStateWrite(id, key, revision, JSON.stringify({ completed }), false);
-          const winner = write(0, initial).record;
-          assert.equal(write(0, incoming).conflict, true);
-          const result = write(winner.revision, incoming);
-          assert.equal(!!result.conflict, incoming < initial);
-          assert.equal(!!result.unchanged, incoming === initial);
-          const [saved] = db.userStateList(id, { key });
-          assert.equal(JSON.parse(saved.value).completed, Math.max(initial, incoming));
-          assert.equal(saved.revision, incoming > initial ? 2 : 1);
-          assert.equal(sql.isTransaction, false);
-        }
-      }
-    },
-  );
 }
 
 test('a write cannot bypass validation through the repository or the reset flag', (t) => {

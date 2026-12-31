@@ -1,8 +1,8 @@
 # Multi-Site Web Platform
 
-**Can a guest still open a lesson after access is revoked, even if the browser already has the files?**
+One passkey opens two lessons on separate origins. A guest can preload a course, lose access, and try the same files again. An owner can keep working in an open lesson offline while another browser saves a different step.
 
-This repository makes that question executable. Sign in once, visit another origin, preload its assets, revoke the invitation and try to read the same files again. The [browser test](tests/browser.mjs) runs the complete sequence with virtual passkeys.
+**[Read the sync case study](docs/progress.md)** · [Trace a revoked session](docs/architecture.md) · [中文导读](docs/zh.md)
 
 **Node.js 24 · JavaScript · SQLite · WebAuthn · Cloudflare Workers API · Playwright**
 
@@ -11,6 +11,12 @@ This repository makes that question executable. Sign in once, visit another orig
   <img src="docs/images/course.png" width="32%" alt="Course on stale writes, showing synced progress">
   <img src="docs/images/piano.png" width="32%" alt="A piano key exercise in dark mode">
 </p>
+
+## A bug you can reproduce
+
+A client holding the latest revision could overwrite step 3 with step 1. Running the same 32 transitions on both versions found **12 regressions before the fix and zero after**. Eight redundant revision increments also disappeared. The [transaction](services/identity/repositories/user-state.mjs) now checks both the revision and the proposed step.
+
+Run `npm run evidence` after setup to race four SQLite connections, drop a reply after commit, restart the test server and recover the lesson. Each CI run also reports [browser latency and throughput](docs/experiments.md#5-measure-sync-requests) for 2,700 authenticated loopback requests.
 
 ## Run locally
 
@@ -42,9 +48,9 @@ npm run check
 | What changes when a shared file changes? | [Build graph](packages/web-platform/build.mjs) and [impact planner](packages/web-platform/deployment/plan.mjs) | [Dependency and navigation tests](tests/plan.test.mjs) |
 | How does a damaged cache recover? | [Bounded transfers](packages/web-platform/browser-cache/runtime/batches.mjs) and [integrity checks](packages/web-platform/browser-cache/runtime/integrity.mjs) | [Partial repair tests](packages/web-platform/test/complete-preload.test.mjs) |
 
-## A small measurement
+## Build cache
 
-A local five-pair run rebuilt 11 assets with an empty build cache and reused all 11 on the next build. Median time for the three-site build was **90.5 ms → 62.4 ms**. Each pair produced the same file graph and asset hashes. The [measurement notes](docs/experiments.md) explain what was timed, how to repeat it and why this says little about page latency.
+A local five-pair run rebuilt 11 assets with an empty build cache and reused all 11 on the next build. Median time for the three-site build was **56.6 ms → 40.6 ms**. Each pair produced the same file graph and asset hashes. The [measurement notes](docs/experiments.md) explain what was timed, how to repeat it and why this says little about page latency.
 
 ## Scope and provenance
 
@@ -52,4 +58,4 @@ This is a curated, standalone extraction from a nine-application web platform. T
 
 The Worker entry runs against local bindings. SQLite holds account state in memory. Stopping the process discards the accounts, but browser storage and passkeys may remain. Use a disposable profile. Keep the server on loopback. The open first-registration flow and guest preview are deliberately local. This repository has independent history and no upstream synchronization.
 
-[Architecture and trade-offs](docs/architecture.md) · [Repeatable experiments](docs/experiments.md) · [中文导读](docs/zh.md)
+[Architecture and trade-offs](docs/architecture.md) · [Repeatable experiments](docs/experiments.md)

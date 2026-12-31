@@ -22,10 +22,10 @@ The benchmark warms the Node process and esbuild, then runs five consecutive pai
 
 | Local run on Node 24.24.0 | Empty cache | Populated cache |
 | --- | ---: | ---: |
-| Median across five whole builds | 90.5 ms | 62.4 ms |
+| Median across five whole builds | 56.6 ms | 40.6 ms |
 | Asset transformations | 11 | 0 |
 | Reused assets | 0 | 11 |
-| Transformed bytes | 104,229 | 0 |
+| Transformed bytes | 104,955 | 0 |
 
 The command writes raw pairs to `artifacts/benchmark.json`. It compares file graphs and content hashes within each pair. The timings are local observations. Hardware, filesystem, load and dependency versions affect them.
 
@@ -59,3 +59,25 @@ node --test tests/sync.test.mjs tests/identity.test.mjs
 node --test tests/package.test.mjs tests/archive.test.mjs
 node --test packages/web-platform/test/release-cache.test.mjs
 ```
+
+## 5. Measure sync requests
+
+```sh
+npm run evidence
+```
+
+The [recovery sequence](progress.md) leaves a completed course at revision 3. The [timing harness](../tests/sync-load.mjs) then runs a fixed mix against that row through the authenticated HTTP endpoint. Each five requests contain three reads, one duplicate submission and one attempted regression. Each response must contain the expected status, step and revision. The expected 409s count as completed requests.
+
+One local run used Node 24.24.0, headless Chromium 160, macOS on ARM64, a single Node process and a temporary SQLite WAL database.
+
+| Maximum in flight | Requests | P50 | P95 | P99 | Requests/s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 900 | 0.4 ms | 0.5 ms | 0.6 ms | 2,694 |
+| 4 | 900 | 0.7 ms | 1.0 ms | 1.2 ms | 5,569 |
+| 8 | 900 | 1.4 ms | 1.8 ms | 2.1 ms | 5,580 |
+
+Doubling concurrency from four to eight barely changed throughput in this run and increased P95 by 0.8 ms. The measurements include browser scheduling, socket queuing, loopback HTTP, session lookup and JSON parsing. They cannot isolate the bottleneck. This workload measures reads and retries on one hot record. It excludes successful new writes, login, network distance and other users. Production capacity remains unknown.
+
+Each level warms up with 50 requests, then runs three batches of 300. Each client starts its next request after the previous one completes. Percentiles use the nearest rank across 900 samples. Throughput divides the total count by the sum of batch durations. Short samples and browser clock precision limit comparisons.
+
+The raw durations and environment are in `artifacts/sync-load.json`. CI publishes them as `sync-timings` for seven days and writes a table to the workflow summary. Correctness assertions gate CI. Timings vary by machine.
