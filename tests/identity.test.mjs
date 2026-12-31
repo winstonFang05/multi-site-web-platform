@@ -208,7 +208,37 @@ test('optimistic writes return the winning record on stale revisions and release
 
 test('a rejected database write rolls back completely', (t) => {
   const { db, sql } = setup(t);
-  assert.throws(() => db.userStateWrite('unknown', keys.course, 0, '{}', false));
+  assert.throws(() =>
+    db.userStateWrite('unknown', keys.course, 0, '{"completed":1}', false),
+  );
   assert.equal(sql.isTransaction, false);
   assert.deepEqual(db.userStateList('unknown'), []);
+});
+
+for (const key of Object.values(keys)) {
+  test(key + ' rejects 3 → 1 even with the current revision', (t) => {
+    const { db, sql } = setup(t);
+    db.enroll('owner', 'Owner', [], credential());
+    const write = (revision, completed) =>
+      db.userStateWrite('owner', key, revision, JSON.stringify({ completed }), false);
+    const winner = write(0, 3).record;
+    const before = sql.prepare('SELECT total_changes() AS count').get().count;
+    const stale = write(1, 1);
+    assert.equal(stale.conflict, true);
+    assert.deepEqual({ ...stale.record }, winner);
+    assert.equal(sql.prepare('SELECT total_changes() AS count').get().count, before);
+    assert.equal(sql.isTransaction, false);
+    assert.deepEqual({ ...db.userStateList('owner', { key })[0] }, { key, ...winner });
+  });
+}
+
+test('a write cannot bypass validation through the repository or the reset flag', (t) => {
+  const { db, sql } = setup(t);
+  db.enroll('owner', 'Owner', [], credential());
+  for (const value of ['null', '{}', 'bad', '{"completed":-1}', '{"completed":4}']) {
+    assert.throws(() => db.userStateWrite('owner', keys.course, 0, value, false));
+  }
+  assert.throws(() => db.userStateWrite('owner', keys.course, 0, '{"completed":0}', true));
+  assert.equal(sql.isTransaction, false);
+  assert.deepEqual(db.userStateList('owner'), []);
 });

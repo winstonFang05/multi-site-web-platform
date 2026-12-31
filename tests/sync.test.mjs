@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as tick } from 'node:timers/promises';
 import { createCloudStore } from '../packages/browser-core/sync.mjs';
-import { mergeProgress } from '../packages/browser-core/lesson.mjs';
+import { mergeProgress } from '../packages/contracts/progress.mjs';
 
 const key = 'course:progress:v1';
 function harness(t, reply, options = {}) {
@@ -177,4 +177,89 @@ test('malformed success responses never acknowledge edits', async (t) => {
   store.retry();
   await tick();
   assert.equal(statuses.at(-1), 'synced');
+});
+
+test('a same-revision conflict reconciles a higher server milestone without resubmission', async (t) => {
+  const { create, calls, statuses } = harness(t, (body) =>
+    body ? written(row(1, 3), 409) : read(row(1, 1)),
+  );
+  const store = create();
+  await store.pull();
+  store.set({ completed: 2 });
+  await tick();
+  assert.equal(calls.length, 2);
+  assert.equal(store.get().completed, 3);
+  assert.equal(statuses.at(-1), 'synced');
+});
+
+test('a late local step cannot rewind the UI or manufacture a new revision', async (t) => {
+  const { create, calls, statuses } = harness(t, (body) =>
+    body ? Response.json({ unchanged: true, record: row(1, 2) }) : read(row(1, 2)),
+  );
+  const store = create();
+  await store.pull();
+  store.set({ completed: 1 });
+  await tick();
+  assert.equal(store.get().completed, 2);
+  assert.equal(JSON.parse(calls[1].body.value).completed, 2);
+  assert.equal(statuses.at(-1), 'synced');
+});
+
+test('a malformed conflict cannot clear an outstanding edit', async (t) => {
+  let valid = false;
+  const { create, statuses, calls } = harness(t, (body) =>
+    !body
+      ? read()
+      : valid
+        ? written(row(1, 1))
+        : written({ revision: 22, value: '{' }, 409),
+  );
+  const store = create();
+  await store.pull();
+  store.set({ completed: 1 });
+  await tick();
+  assert.equal(statuses.at(-1), 'offline');
+  valid = true;
+  store.retry();
+  await tick();
+  assert.equal(calls.at(-1).body.revision, 0);
+  assert.equal(statuses.at(-1), 'synced');
+});
+
+test('a queued refresh keeps exclusive ownership while a new edit arrives', async (t) => {
+  const first = Promise.withResolvers();
+  const refresh = Promise.withResolvers();
+  let reads = 0;
+  let saved;
+  const { create, calls, statuses } = harness(t, (body) => {
+    if (!body) {
+      reads++;
+      if (reads === 1) return first.promise;
+      if (reads === 2) return refresh.promise;
+      return read(saved);
+    }
+    saved = row(body.revision + 1, JSON.parse(body.value).completed);
+    return written(saved);
+  });
+  const store = create();
+  const pending = store.pull();
+  store.set({ completed: 1 });
+  store.retry();
+  first.resolve(read());
+  await tick();
+  assert.equal(reads, 2);
+  const before = calls.length;
+  store.set({ completed: 2 });
+  await tick();
+  const during = calls.length;
+  refresh.resolve(read(row(1, 1)));
+  await pending;
+  await tick();
+  assert.equal(during, before, 'no write can overlap the pending refresh');
+  assert.deepEqual(
+    calls.filter((c) => c.body).map((c) => c.body.revision),
+    [0, 1],
+  );
+  assert.equal(statuses.at(-1), 'synced');
+  assert.equal(store.get().completed, 2);
 });

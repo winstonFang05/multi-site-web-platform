@@ -1,7 +1,9 @@
+import { openProfile } from './profile.mjs';
 import { decodePng, isBlankImage, compareImages } from '../tools/visual.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { keys } from '../packages/contracts/progress.mjs';
 import { start } from '../services/server.mjs';
 import { siteUrl } from '../packages/contracts/platform.mjs';
 import { checkAccessibility } from '../tools/test/accessibility/a11y-contract.mjs';
@@ -17,28 +19,50 @@ const browser = await chromium.launch({ headless: true });
 const output = 'artifacts';
 await mkdir(output, { recursive: true });
 const results = [];
-async function open() {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
-  context.setDefaultTimeout(6000);
-  const page = await context.newPage();
-  page.on('pageerror', (err) => errors.push(err.message));
-  page.on('request', (req) => {
-    if (![home, course, piano].includes(new URL(req.url()).origin + '/'))
-      errors.push('unexpected origin');
+const open = () => openProfile(browser, errors);
+
+async function assertProgressGuard(page, key) {
+  const result = await page.evaluate(async (key) => {
+    const path = '/api/user-state';
+    const get = async () =>
+      (await (await fetch(path + '?key=' + encodeURIComponent(key))).json()).records[0];
+    const original = await get();
+    async function post(completed, revision = original.revision, reset = false) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          key,
+          revision,
+          value: JSON.stringify({ completed }),
+          reset,
+        }),
+      });
+      return { status: res.status, body: await res.json() };
+    }
+    return {
+      original,
+      lower: await post(1),
+      repeat: await post(3),
+      stale: await post(2, 0),
+      reset: await post(0, original.revision, true),
+      after: await get(),
+    };
+  }, key);
+  const { key: actual, ...winner } = result.original;
+  assert.equal(key, actual);
+  assert.equal(JSON.parse(winner.value).completed, 3);
+  for (const response of [result.lower, result.stale]) {
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.body, { conflict: true, record: winner });
+  }
+  assert.equal(result.reset.status, 400);
+  assert.deepEqual(result.repeat, {
+    status: 200,
+    body: { unchanged: true, record: winner },
   });
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  return page;
+  assert.deepEqual(result.after, result.original);
+  console.log('Verified current-revision rollback rejection and idempotent retry for', key);
 }
 
 async function matrix(page, name) {
@@ -169,10 +193,7 @@ async function run() {
   await owner.locator('#exercise button').last().click();
   await until(owner, '#title', 'All three');
   await until(owner, '#status', 'Progress synced');
-  const saved = await owner.evaluate(async () =>
-    (await fetch('/api/user-state?key=course:progress:v1')).json(),
-  );
-  assert.equal(JSON.parse(saved.records[0].value).completed, 3);
+  await assertProgressGuard(owner, keys.course);
   console.log('Wrong answer, keyboard, offline edit, reconnect and server readback passed');
   await returnHome(owner);
   await openFromLibrary(owner, '2');
@@ -182,6 +203,7 @@ async function run() {
     await owner.getByRole('button', { name: note, exact: true }).click();
   await until(owner, '#title', 'All three');
   await until(owner, '#status', 'Progress synced');
+  await assertProgressGuard(owner, keys.piano);
   await owner.getByLabel('Library').click();
   await owner.click('#invite');
   await owner.locator('#url').waitFor();

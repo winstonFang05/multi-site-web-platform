@@ -34,7 +34,9 @@ A single shared cookie would simplify navigation but expose the same credential 
 
 ## A race worth reproducing
 
-Two clients read revision 4. One finishes a second exercise and writes revision 5. The other finishes a third exercise while offline, then submits its old base revision. The repository takes a SQLite write reservation before reading the current revision. A stale write returns the current record with HTTP 409. The client merges the highest completed step and retries against revision 5 only if the server is behind.
+Two clients read revision 1. One finishes a second exercise and writes revision 2. The other finishes a third exercise while offline, then submits its old base revision. The repository takes a SQLite write reservation before reading the current revision. A stale write returns the current record with HTTP 409. The client merges the highest completed step and retries against revision 2 only if the server is behind.
+
+A current revision also has to respect the saved milestone. A lower step returns 409. An equal step succeeds without updating the row. The [regression and recovery walkthrough](progress.md) traces both cases through the browser and SQLite.
 
 | Local milestone | Server milestone | Outcome |
 | --- | --- | --- |

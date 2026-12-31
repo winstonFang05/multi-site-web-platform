@@ -15,8 +15,7 @@ function flushPendingPulls() {
     groups.get(query).push(item);
   }
   for (const [query, items] of groups) {
-    const filter = query;
-    fetchPulls(items, ENDPOINT + '?' + filter);
+    fetchPulls(items, ENDPOINT + '?' + query);
   }
 }
 
@@ -100,6 +99,19 @@ export function createCloudStore({
     } catch {
       return initialValue;
     }
+  }
+
+  function parseRemote(record) {
+    if (
+      !Number.isSafeInteger(record?.revision) ||
+      record.revision < 0 ||
+      (record.key !== undefined && record.key !== key)
+    )
+      throw new Error('invalid revision');
+    if (record.revision === 0 && record.value === null) return initialValue;
+    const value = parse(record.value, null);
+    if (value === null) throw new Error('invalid state');
+    return value;
   }
 
   function reconcile(remote) {
@@ -192,6 +204,41 @@ export function createCloudStore({
     }, retryDelayMs);
   }
 
+  function finishRequest() {
+    busy = false;
+    if (!refreshQueued) return;
+    refreshQueued = false;
+    if (dirty) push();
+    else pull();
+  }
+
+  async function writePending() {
+    let attempts = 0;
+    while (dirty && attempts < 4) {
+      attempts++;
+      const payload = serialize(current);
+      const { status, data } = await request({
+        key,
+        revision: remoteRevision,
+        value: payload,
+        reset: false,
+      });
+      const remote = parseRemote(data?.record);
+      if (status === 409) {
+        remoteRevision = data.record.revision;
+        reconcile(remote);
+        continue;
+      }
+      const expected = data.unchanged === true ? remoteRevision : remoteRevision + 1;
+      if (data.record.revision !== expected || serialize(remote) !== payload)
+        throw new Error('missing acknowledgement');
+      remoteRevision = data.record.revision;
+      if (serialize(current) === payload) dirty = false;
+    }
+    if (dirty) throw new Error('conflict');
+    emitStatus('synced', 'Saved', false);
+  }
+
   async function pull() {
     if (initialTimer !== undefined) {
       clearTimeout(initialTimer);
@@ -209,14 +256,15 @@ export function createCloudStore({
       const { data } = await request();
       if (!Array.isArray(data?.records)) throw new Error('invalid response');
       lastPulledAt = Date.now();
-      const record = Array.isArray(data?.records)
-        ? data.records.find((row) => row.key === key)
-        : null;
+      if (data.records.length > 1 || data.records.some((row) => row?.key !== key))
+        throw new Error('unexpected records');
+      const [record] = data.records;
       if (record) {
-        remoteRevision = record.revision || 0;
-        if (merge) reconcile(parse(record.value, initialValue));
+        const remote = parseRemote(record);
+        remoteRevision = record.revision;
+        if (merge) reconcile(remote);
         else if (!dirty) {
-          current = parse(record.value, initialValue);
+          current = remote;
           writeLocal(current);
           onChange?.(current, { source: 'remote' });
         }
@@ -226,21 +274,14 @@ export function createCloudStore({
         synced = true;
         if (!isEmpty(current)) dirty = true;
       }
-      if (dirty) {
-        busy = false;
-        await push();
-        return;
-      }
-      emitStatus('synced', 'Saved', false);
+      // Keep the same lock from the read through its dependent write. A
+      // nested push used to release a queued refresh's lock a second time.
+      if (dirty) await writePending();
+      else emitStatus('synced', 'Saved', false);
     } catch (error) {
       handleError(error);
     } finally {
-      busy = false;
-      if (refreshQueued) {
-        refreshQueued = false;
-        if (dirty) push();
-        else pull();
-      }
+      finishRequest();
     }
   }
 
@@ -259,51 +300,20 @@ export function createCloudStore({
     loginRequired = false;
     emitStatus('syncing', 'Syncing…', false);
     try {
-      let attempts = 0;
-      while (dirty && attempts < 4) {
-        attempts++;
-        const payload = serialize(current);
-        const { status, data } = await request({
-          key,
-          revision: remoteRevision,
-          value: payload,
-          reset: false,
-        });
-        if (
-          !Number.isSafeInteger(data?.record?.revision) ||
-          data.record.revision < 0 ||
-          (status !== 409 && data.record.revision !== remoteRevision + 1)
-        )
-          throw new Error('invalid revision');
-        remoteRevision = data.record.revision;
-        if (status === 409) {
-          reconcile(parse(data.record.value, initialValue));
-          continue;
-        }
-        if (!data.record || data.record.value !== payload)
-          throw new Error('missing acknowledgement');
-        if (serialize(current) === payload) dirty = false;
-      }
-      if (dirty) throw new Error('conflict');
-      emitStatus('synced', 'Saved', false);
+      await writePending();
     } catch (error) {
       handleError(error);
     } finally {
-      busy = false;
-      if (refreshQueued) {
-        refreshQueued = false;
-        if (dirty) push();
-        else pull();
-      }
+      finishRequest();
     }
   }
 
   function set(nextValue) {
-    current = nextValue;
+    current = merge ? merge(current, nextValue) : nextValue;
     writeLocal(current);
     onChange?.(current, { source: 'local' });
     dirty = true;
-    if (!localOnly) push();
+    if (!localOnly && !busy) push();
   }
 
   function retry() {

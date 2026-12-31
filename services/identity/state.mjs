@@ -1,31 +1,9 @@
 import { RequestError } from './errors.mjs';
 import { readJson, respond } from './http.mjs';
 
-export const keys = { course: 'course:progress:v1', piano: 'piano:practice:v1' };
-export function validate(key, record) {
-  if (
-    record.key !== key ||
-    !Number.isSafeInteger(record.revision) ||
-    record.revision < 0 ||
-    typeof record.value !== 'string' ||
-    record.value.length > 256 ||
-    record.reset !== false
-  )
-    return false;
-  let value;
-  try {
-    value = JSON.parse(record.value);
-  } catch {
-    return false;
-  }
-  return (
-    value &&
-    Number.isInteger(value.completed) &&
-    value.completed >= 0 &&
-    value.completed <= 3 &&
-    Object.keys(value).length === 1
-  );
-}
+import { keys, submittedStep } from '../../packages/contracts/progress.mjs';
+export { keys };
+export const validate = (key, record) => submittedStep(key, record) !== null;
 
 export async function stateRoute({ db, auth, request, response, url, site }) {
   const key = keys[site];

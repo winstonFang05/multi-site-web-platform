@@ -9,8 +9,12 @@ import { readFile } from 'node:fs/promises';
 import { parse } from 'parse5';
 
 test('only transitive consumers of the sync store are selected', async () => {
-  const file = 'packages/browser-core/sync.mjs';
-  assert.deepEqual(await plan([file]), { course: [file], piano: [file] });
+  for (const file of [
+    'packages/browser-core/sync.mjs',
+    'packages/contracts/progress.mjs',
+  ]) {
+    assert.deepEqual(await plan([file]), { course: [file], piano: [file] });
+  }
 });
 test('registry, worker, keyboard, shared styles and unknown changes conservatively fan out', async () => {
   const paths = [
