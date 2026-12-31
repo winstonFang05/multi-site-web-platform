@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fieldnotes · Library</title>
+    <link rel="stylesheet" href="./main.css" />
+    <script type="module" src="./library.js"></script>
+  </head>
+  <body>
+    <main class="site-frame">
+      <header class="site-heading">
+        <h1>Fieldnotes</h1>
+        <button class="link end" id="logout" hidden>Sign Out</button>
+      </header>
+      <section class="stack" aria-labelledby="heading">
+        <h2 id="heading">Opening your library…</h2>
+        <p id="summary" class="muted"></p>
+        <div class="row" id="actions" hidden>
+          <button class="site-button primary" id="passkey">Create Passkey</button>
+          <button class="site-button" id="preview">Explore as Guest</button>
+        </div>
+        <p id="message" role="status"></p>
+        <button hidden class="site-button" id="retry">Try Again</button>
+      </section>
+      <nav class="directory" aria-label="Library" hidden>
+        <a data-nav-id="course" href="{{course}}enter"
+          ><svg
+            aria-hidden="true"
+            class="cover"
+            viewBox="0 0 340 198"
+            preserveAspectRatio="xMidYMid slice"
+          >
+            <rect width="340" height="198" fill="#123c68" />
+            <g fill="none" stroke="#76ccec" stroke-width="1.5">
+              <path
+                d="M0 98H340 M-5 18H65Q95 18 115 48L135 78Q148 98 170 98T205 78L225 48Q245 18 275 18H345 M-5 178H65Q95 178 115 148L135 118Q148 98 170 98T205 118L225 148Q245 178 275 178H345"
+              />
+              <circle cx="170" cy="98" r="68" />
+              <circle cx="170" cy="98" r="89" opacity=".45" />
+              <circle cx="170" cy="98" r="111" opacity=".3" />
+            </g>
+            <g fill="#b9edf5">
+              <circle cx="69" cy="18" r="5" />
+              <circle cx="69" cy="178" r="5" />
+              <circle cx="273" cy="18" r="5" />
+              <circle cx="273" cy="178" r="5" />
+              <circle cx="102" cy="98" r="7" />
+              <circle cx="238" cy="98" r="7" />
+            </g>
+            <circle cx="170" cy="98" r="14" fill="#ffca78" /></svg
+          ><strong>Course</strong></a
+        >
+        <a data-nav-id="piano" href="{{piano}}enter"
+          ><svg
+            aria-hidden="true"
+            class="cover"
+            viewBox="0 0 340 198"
+            preserveAspectRatio="xMidYMid slice"
+          >
+            <rect width="340" height="198" fill="#efb48c" />
+            <circle cx="246" cy="46" r="82" fill="#ffda98" />
+            <g transform="rotate(-21 164 90) translate(-52 48)">
+              <rect width="490" height="154" rx="6" fill="#fff2da" />
+              <path
+                d="M40 0v154M80 0v154M120 0v154M160 0v154M200 0v154M240 0v154M280 0v154M320 0v154M360 0v154M400 0v154"
+                stroke="#cd8d68"
+                stroke-width="2"
+              />
+              <path
+                d="M40 0v88M80 0v88M160 0v88M200 0v88M240 0v88M320 0v88M360 0v88M440 0v88"
+                stroke="#352f39"
+                stroke-width="24"
+              />
+            </g></svg
+          ><strong>Piano</strong></a
+        >
+      </nav>
+      <section class="panel stack" id="admin" hidden aria-labelledby="access">
+        <div class="actions">
+          <h3 id="access">Course access</h3>
+          <button id="invite" class="link">Invite a Reader</button>
+        </div>
+        <label id="share" hidden
+          >Open this link in another browser profile within 24 hours.
+          <input class="invitation" readonly id="url"
+        /></label>
+        <div id="guests"></div>
+      </section>
+    </main>
+  </body>
+</html>

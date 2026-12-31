@@ -1,0 +1,4 @@
+[
+  { "id": "course", "label": "Distributed Systems", "apps": ["courses"] },
+  { "id": "piano", "label": "Piano Studio", "apps": ["piano"] }
+]

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Distributed Systems · Fieldnotes</title>
+    <link rel="stylesheet" href="./main.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main class="site-frame">
+      <header class="site-heading">
+        <h1>Distributed Systems</h1>
+        <a data-wf-home href="{{home}}" aria-label="Library"
+          ><svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z" /></svg
+        ></a>
+      </header>
+      <div class="stack">
+        <section class="panel stack" id="lesson" hidden aria-labelledby="title">
+          <div>
+            <p id="counter" class="muted"></p>
+            <div class="progress" id="steps" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+          <h2 id="title" tabindex="-1"></h2>
+          <p id="prompt"></p>
+          <div id="exercise"></div>
+          <p id="feedback" role="status"></p>
+          <a href="{{home}}" hidden id="back">Back to Library</a>
+        </section>
+        <div class="row">
+          <p id="status" class="muted" role="status">Opening your progress…</p>
+          <button class="link" hidden id="reload">Reload</button>
+        </div>
+        <div hidden id="controls" class="stack">
+          <button class="link" hidden id="retry">Retry Sync</button>
+          <div class="row">
+            <button class="site-button" id="cache">Preload Files</button>
+            <p id="download" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

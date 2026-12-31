@@ -1,0 +1,89 @@
+/* Canonical semantic design tokens for all sites (DS-001, DS-002, DS-006).
+   Scoped with :where(:root) so site-level overrides win regardless of import order. */
+:where(:root) {
+  color-scheme: light dark;
+
+  /* Typography & layout geometry */
+  --site-font: system-ui, sans-serif;
+  --content-width: min(46rem, 100% - 40px);
+  --content-top: 40px;
+  --section-size: 17px;
+  --entry-size: 1.1rem;
+  --home-target: 40px;
+  --home-glyph: 20px;
+  --home-radius: 50%;
+
+  /* Surfaces & ink (light, WCAG 2.2 AA verified) */
+  --ink: #171717;
+  --muted: #59595e;
+  --canvas: #fff;
+  --surface-0: #fff;
+  --surface-1: #f7f7f9;
+  --surface-2: #efeff3;
+  --surface-border: #dedede;
+  --line: #dedede;
+  --hover: #f5f5f7;
+  --control-bg: #f3f3f5;
+  --accent: #0055b8;
+  --accent-ink: #fff;
+  --status-good: #1f7a45;
+  --status-warn: #9a6700;
+  --status-bad: #c9342b;
+  --skeleton-base: #ececef;
+  --skeleton-shine: #f7f7f9;
+
+  /* Radii */
+  --radius-pill: 999px;
+  --radius-card: 24px;
+  --radius-field: 16px;
+  --radius-control: 12px;
+  --radius-round: 50%;
+
+  /* Motion curves */
+  --motion-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-release: cubic-bezier(0.34, 1.32, 0.64, 1);
+
+  /* Compatibility aliases */
+  --layout-ink: var(--ink);
+  --layout-paper: var(--surface-0);
+  --layout-line: var(--line);
+  --layout-hover: var(--hover);
+  --site-pill: var(--radius-pill);
+  --site-card: var(--radius-card);
+  --site-field: var(--radius-field);
+}
+
+@media (max-width: 520px) {
+  :where(:root) {
+    --entry-size: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  :where(:root) {
+    --content-width: calc(100% - 32px);
+    --content-top: calc(32px + env(safe-area-inset-top));
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root) {
+    --ink: #f5f5f5;
+    --muted: #a1a1a6;
+    --canvas: #121212;
+    --surface-0: #121212;
+    --surface-1: #1b1b1e;
+    --surface-2: #252529;
+    --surface-border: #34343a;
+    --line: #393939;
+    --hover: #252527;
+    --control-bg: #252527;
+    --accent: #58a6ff;
+    --accent-ink: #0d1117;
+    --status-good: #3fb950;
+    --status-warn: #d29922;
+    --status-bad: #ff6961;
+    --skeleton-base: #222226;
+    --skeleton-shine: #2f2f35;
+  }
+}

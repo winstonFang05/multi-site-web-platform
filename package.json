@@ -1,0 +1,33 @@
+{
+  "name": "multi-site-web-platform",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.10"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "npm run build && node services/main.mjs",
+    "test": "npm run build && node --test \"tests/*.test.mjs\" \"services/identity/*.test.mjs\" \"packages/web-platform/test/*.test.mjs\"",
+    "e2e": "node tests/browser.mjs",
+    "check": "node tools/boundaries.mjs && npm test && npm run e2e",
+    "benchmark": "node tools/benchmark.mjs",
+    "plan": "node tools/plan.mjs",
+    "package": "node tools/package.mjs",
+    "verify": "node tools/package.mjs verify"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.1",
+    "acorn": "8.19.1",
+    "acorn-walk": "8.3.5",
+    "esbuild": "0.28.2",
+    "parse5": "8.1.1",
+    "postcss": "8.5.34",
+    "postcss-value-parser": "4.2.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "axe-core": "4.11.1",
+    "prettier": "3.8.3"
+  }
+}

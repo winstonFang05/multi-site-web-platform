@@ -1,0 +1,17 @@
+/* @demo/design-system/fieldnotes */
+.site-frame {
+  max-width: 43rem;
+}
+.site-heading h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+}
+#message:empty {
+  display: none;
+}
+.directory a:not([href]) {
+  cursor: default;
+}
+.directory a:not([href]):hover strong {
+  color: inherit;
+}
