@@ -52,10 +52,16 @@ async function assets(site) {
   };
 }
 
-export async function start() {
-  const partition = random();
-  const sqlite = new DatabaseSync(':memory:');
+export async function start({ database = ':memory:' } = {}) {
+  const sqlite = new DatabaseSync(database);
   const db = { ...sessionRepository(sqlite), ...userStateRepository(sqlite) };
+  // Only the recovery experiment reopens a database. Keep its browser storage
+  // namespace stable across a process restart and distinct for every new sandbox.
+  sqlite.exec(
+    'CREATE TABLE IF NOT EXISTS sandbox (id INTEGER PRIMARY KEY CHECK(id=1), partition TEXT NOT NULL)',
+  );
+  sqlite.prepare('INSERT OR IGNORE INTO sandbox VALUES (1, ?)').run(random());
+  const { partition } = sqlite.prepare('SELECT partition FROM sandbox WHERE id=1').get();
   const auth = createAuthService({
     db,
     origin: new URL(platform.homeUrl),
