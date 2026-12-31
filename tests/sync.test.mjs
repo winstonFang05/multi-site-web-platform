@@ -225,3 +225,41 @@ test('a malformed conflict cannot clear an outstanding edit', async (t) => {
   assert.equal(calls.at(-1).body.revision, 0);
   assert.equal(statuses.at(-1), 'synced');
 });
+
+test('a queued refresh keeps exclusive ownership while a new edit arrives', async (t) => {
+  const first = Promise.withResolvers();
+  const refresh = Promise.withResolvers();
+  let reads = 0;
+  let saved;
+  const { create, calls, statuses } = harness(t, (body) => {
+    if (!body) {
+      reads++;
+      if (reads === 1) return first.promise;
+      if (reads === 2) return refresh.promise;
+      return read(saved);
+    }
+    saved = row(body.revision + 1, JSON.parse(body.value).completed);
+    return written(saved);
+  });
+  const store = create();
+  const pending = store.pull();
+  store.set({ completed: 1 });
+  store.retry();
+  first.resolve(read());
+  await tick();
+  assert.equal(reads, 2);
+  const before = calls.length;
+  store.set({ completed: 2 });
+  await tick();
+  const during = calls.length;
+  refresh.resolve(read(row(1, 1)));
+  await pending;
+  await tick();
+  assert.equal(during, before, 'no write can overlap the pending refresh');
+  assert.deepEqual(
+    calls.filter((c) => c.body).map((c) => c.body.revision),
+    [0, 1],
+  );
+  assert.equal(statuses.at(-1), 'synced');
+  assert.equal(store.get().completed, 2);
+});
